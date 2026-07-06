@@ -1,3 +1,5 @@
+# shared toolbox — the other 3 files borrow functions from here, this file does nothing on its own
+
 import argparse
 from dataclasses import dataclass
 from pathlib import Path
@@ -84,17 +86,18 @@ def load_public_or_synthetic(use_synthetic: bool, max_rows: int = 5000) -> Loade
 
 
 def load_synthetic_data(max_rows: int = 5000) -> LoadedTeleopData:
+    # builds 5 fake episodes with deliberate defects — used for demo and offline testing
     rows: list[dict[str, Any]] = []
     rng = np.random.default_rng(seed=7)
-    episode_lengths = [8, 24, 30, 4, 28]
-    for episode_index, length in enumerate(episode_lengths):
+    episode_lengths = [8, 24, 30, 4, 28]  # ep0=short, ep1=gap, ep2=stuck, ep3=short, ep4=clean
+    for episode_index, length in enumerate(episode_lengths):  # outer loop: one pass per episode
         action = np.array([0.0, 0.0], dtype=float)
-        for frame_index in range(length):
+        for frame_index in range(length):  # inner loop: one pass per frame within the episode
             if not (episode_index == 2 and 10 <= frame_index <= 15):
-                action = action + rng.normal(0, 0.08, size=2)
+                action = action + rng.normal(0, 0.08, size=2)  # freeze action for ep2 frames 10-15 → stuck action defect
             timestamp = frame_index * 0.1
             if episode_index == 1 and frame_index > 15:
-                timestamp += 0.45
+                timestamp += 0.45  # inject 0.45s gap into ep1 after frame 15 → timestamp gap defect
             rows.append(
                 {
                     "episode_index": episode_index,

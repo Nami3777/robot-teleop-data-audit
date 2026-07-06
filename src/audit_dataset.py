@@ -1,3 +1,5 @@
+# main quality checker — runs 4 checks on every episode and produces pass / review / flag triage
+
 from typing import Any
 
 import numpy as np
@@ -13,10 +15,10 @@ from teleop_data import (
 )
 
 
-LONG_EPISODE_FACTOR = 2.0
-STUCK_ACTION_DELTA = 1e-6
-STUCK_ACTION_RUN_LENGTH = 5
-TIMESTAMP_GAP_FACTOR = 3.0
+LONG_EPISODE_FACTOR = 2.0       # episode flagged as too long if more than 2x the median length
+STUCK_ACTION_DELTA = 1e-6       # 0.000001 — action counts as "not moving" below this (excludes float rounding noise)
+STUCK_ACTION_RUN_LENGTH = 5     # 5 consecutive stuck frames triggers the flag
+TIMESTAMP_GAP_FACTOR = 3.0      # gap more than 3x the typical gap = logging interruption
 
 FLAG_DESCRIPTIONS: dict[str, str] = {
     "short_episode": (
@@ -49,15 +51,15 @@ def count_missing(frame: pd.DataFrame) -> list[dict[str, Any]]:
 def longest_stuck_action_run(actions: np.ndarray) -> int:
     if len(actions) < 2 or actions.shape[1] == 0:
         return 0
-    deltas = np.linalg.norm(np.diff(actions, axis=0), axis=1)
+    deltas = np.linalg.norm(np.diff(actions, axis=0), axis=1)  # total movement size between each pair of frames
     longest = 0
     current = 0
-    for delta in deltas:
+    for delta in deltas:  # check each frame-to-frame movement one by one
         if np.isfinite(delta) and delta <= STUCK_ACTION_DELTA:
-            current += 1
-            longest = max(longest, current + 1)
+            current += 1                          # action barely moved — extend the streak
+            longest = max(longest, current + 1)  # update record if this is the longest streak so far
         else:
-            current = 0
+            current = 0  # action moved — streak is broken, reset
     return longest
 
 
@@ -97,7 +99,7 @@ def audit(
     long_threshold = max(min_episode_frames + 1, int(median_length * LONG_EPISODE_FACTOR))
 
     episode_rows: list[dict[str, Any]] = []
-    for episode_id, episode in episodes:
+    for episode_id, episode in episodes:  # visit every episode one at a time
         length = len(episode)
 
         action_run = 0
@@ -110,13 +112,13 @@ def audit(
 
         flags: list[str] = []
         if length < min_episode_frames:
-            flags.append("short_episode")
+            flags.append("short_episode")           # too few frames — likely aborted run
         if length > long_threshold:
-            flags.append("long_episode")
+            flags.append("long_episode")            # unusually long — check for interruption or operator reset
         if action_run >= STUCK_ACTION_RUN_LENGTH:
-            flags.append("repeated_or_stuck_action")
+            flags.append("repeated_or_stuck_action")  # operator paused 5+ frames — low-information segment
         if gap_count:
-            flags.append("timestamp_gap")
+            flags.append("timestamp_gap")           # logging interrupted — data integrity uncertain
 
         episode_rows.append(
             {
@@ -158,8 +160,8 @@ def session_pattern_analysis(episode_audit: pd.DataFrame) -> list[dict[str, Any]
         labels=["Q1 (earliest)", "Q2", "Q3", "Q4 (latest)"],
     )
     rows = []
-    for label, group in indexed.groupby("_quartile", observed=True):
-        flagged = int((group["flags"] != "none").sum())
+    for label, group in indexed.groupby("_quartile", observed=True):  # loop through Q1, Q2, Q3, Q4
+        flagged = int((group["flags"] != "none").sum())  # count flagged episodes in this quartile
         rows.append(
             {
                 "session_quartile": str(label),

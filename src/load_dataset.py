@@ -1,3 +1,5 @@
+# day 1 inspection script — run this before the audit to confirm data loaded correctly and columns were detected
+
 from teleop_data import detect_schema, load_public_or_synthetic, markdown_table, parse_args, reports_dir
 
 
@@ -16,7 +18,7 @@ def main() -> None:
     print(f"Action column: {schema['action_col']}")
     print(f"Task column: {schema['task_col']}")
     print(f"Observation-like columns: {schema['observation_cols'][:10]}")
-    for note in loaded.notes:
+    for note in loaded.notes:  # print where the data came from (HuggingFace or synthetic)
         print(f"Note: {note}")
 
     sample_rows = frame.head(3).astype(str).to_dict(orient="records")
