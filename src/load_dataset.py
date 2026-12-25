@@ -1,11 +1,25 @@
-# day 1 inspection script — run this before the audit to confirm data loaded correctly and columns were detected
+"""Inspect teleoperation dataset schema before running an audit."""
 
-from teleop_data import detect_schema, load_public_or_synthetic, markdown_table, parse_args, reports_dir
+from __future__ import annotations
+
+from teleop_data import (
+    DataLoadError,
+    detect_schema,
+    exit_with_error,
+    load_from_args,
+    markdown_table,
+    parse_source_args,
+    reports_dir,
+)
 
 
 def main() -> None:
-    args = parse_args()
-    loaded = load_public_or_synthetic(args.use_synthetic, args.max_rows)
+    args = parse_source_args("Inspect teleoperation dataset schema and detected columns.")
+    try:
+        loaded = load_from_args(args)
+    except DataLoadError as exc:
+        exit_with_error(exc)
+
     frame = loaded.frame
     schema = detect_schema(frame)
 
@@ -18,12 +32,12 @@ def main() -> None:
     print(f"Action column: {schema['action_col']}")
     print(f"Task column: {schema['task_col']}")
     print(f"Observation-like columns: {schema['observation_cols'][:10]}")
-    for note in loaded.notes:  # print where the data came from (HuggingFace or synthetic)
+    for note in loaded.notes:
         print(f"Note: {note}")
 
     sample_rows = frame.head(3).astype(str).to_dict(orient="records")
     report = [
-        "# Day 1 Schema Summary",
+        "# Schema Summary",
         "",
         f"Dataset: `{loaded.name}`",
         f"Source: `{loaded.source}`",
@@ -46,15 +60,12 @@ def main() -> None:
         "",
         markdown_table(sample_rows),
         "",
-        "## Plain-English Interpretation",
+        "Schema inspection confirms where episodes, observations, actions, timestamps, "
+        "and task labels live before episode triage.",
         "",
-        "This script answers the first ML-readiness question: what data do we actually have?",
-        "Before model training, we need to know where episodes, observations, actions, timestamps, and task labels live.",
-        "",
-        "In real teleoperation workflows, unclear schema or missing sequence fields can make later model training and evaluation hard to debug.",
     ]
 
-    output_path = reports_dir() / "day1_schema_summary.md"
+    output_path = reports_dir() / "schema_summary.md"
     output_path.write_text("\n".join(report), encoding="utf-8")
     print(f"Wrote {output_path}")
 
