@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from helpers import make_episode_frame, write_parquet
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +78,7 @@ def test_schema_cli_synthetic():
 
 
 def test_torch_dataset_cli_filters_to_pass():
+    pytest.importorskip("torch")
     result = run_cli("torch_dataset.py", "--synthetic")
     assert result.returncode == 0, result.stderr
     assert "Included statuses: pass" in result.stdout
@@ -86,6 +89,7 @@ def test_torch_dataset_cli_filters_to_pass():
 
 
 def test_torch_dataset_cli_can_include_review():
+    pytest.importorskip("torch")
     result = run_cli("torch_dataset.py", "--synthetic", "--include-status", "pass,review")
     assert result.returncode == 0, result.stderr
     assert "Episodes kept: 2 of 6" in result.stdout

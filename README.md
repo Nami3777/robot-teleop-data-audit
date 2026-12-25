@@ -182,7 +182,14 @@ Generated reports are written to `reports/` and excluded from version control. T
 ## Tests
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements.txt -r requirements-dev.txt
+pytest
+```
+
+`pip install -r requirements-dev.txt && pytest` runs the core test suite cleanly, skipping PyTorch tests if `torch` is not installed. Installing `requirements-optional.txt` runs all 30 tests, including the PyTorch dataset tests:
+
+```bash
+pip install -r requirements-optional.txt
 pytest
 ```
 
